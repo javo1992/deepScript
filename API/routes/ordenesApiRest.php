@@ -21,6 +21,7 @@ return [
     '/detalleExtraOrdenes/{orden}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'detalleExtraOrdenes','auth'     => 'required', ],
     '/observacionesOrdenes/{orden}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'observacionesOrdenes','auth'     => 'required', ],
     '/fotosOrdenes/{orden}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'fotosOrdenes','auth'     => 'required', ],
+    '/autorizarFactura/{idFactura}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'autorizarFactura','auth'     => 'required', ],
     ],
 
     'PUT' => [

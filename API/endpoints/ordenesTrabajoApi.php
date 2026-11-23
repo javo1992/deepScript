@@ -4,6 +4,8 @@ require_once(dirname(__DIR__,2).'/php/modelo/secuencialesM.php');
 require_once(dirname(__DIR__,2).'/php/modelo/lista_articulosM.php');
 require_once(dirname(__DIR__,2).'/php/modelo/clienteM.php');
 require_once(dirname(__DIR__,2).'/php/modelo/lista_facturaM.php');
+require_once(dirname(__DIR__,2).'/php/modelo/alimentar_stockM.php');
+require_once(dirname(__DIR__,2).'/php/comprobantes/SRI/autorizar_sri.php');
 
 class ordenesTrabajoApi extends ApiEndpoint
 {
@@ -12,6 +14,9 @@ class ordenesTrabajoApi extends ApiEndpoint
     private $articulos;
     private $cliente;
     private $facturas;
+    private $inventario;
+    private $sri;
+
 
     function __construct(string $authLevel = 'required')
     {
@@ -21,6 +26,8 @@ class ordenesTrabajoApi extends ApiEndpoint
         $this->articulos = new lista_articulosM();
         $this->cliente = new clienteM();
         $this->facturas = new lista_facturaM();
+        $this->inventario = new alimentar_stockM();
+        $this->sri = new autorizacion_sri();
     }
 
     public function listarOrdenes(array $params): array
@@ -208,7 +215,18 @@ class ordenesTrabajoApi extends ApiEndpoint
         $tokenData = $this->requireUser();
         $params = array_merge($params, $tokenData);
 
-        return $this->ordenT->lineas_orden_trabajo($params['id_empresa'],$params['orden']);
+        $data = $this->ordenT->lineas_orden_trabajo($params['id_empresa'],$params['orden']);
+        foreach ($data as $key => $value) {
+            $stock = $this->inventario->lista_articulos_stock($params['id_empresa'],false,false,$servicio=0,$value['referencia'],false);
+            if(count($stock)>0)
+            {
+                $data[$key]['stock'] = $stock[0]['stock'];
+            }else{
+                $data[$key]['stock'] = 0;                
+            }
+        }
+
+        return $data;
 
         print_r($params);die();
     }
@@ -321,6 +339,8 @@ class ordenesTrabajoApi extends ApiEndpoint
                 // print_r($ordenDet);die();
                 $lineas = $this->ordenT->lineas_orden_trabajo($params['id_empresa'],$params['orden']);
                // print_r($params);die();
+
+
                 $total = 0; $subtotal = 0; $valor_iva = 0;
                 $sin_iva = 0;
                 $con_iva = 0;
@@ -375,32 +395,76 @@ class ordenesTrabajoApi extends ApiEndpoint
                 // ingresa kardex de salida
                 foreach ($lineas as $key => $value) {
                     // print_r($value);die();
-                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio=0,$value['referencia'],$id=false);
-                    $datos =  array(
-                        array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
-                        array('campo'=>'fecha','dato'=>date('Y-m-d')),
-                        array('campo'=>'TP','dato'=>'CD'),
-                        array('campo'=>'entrada','dato'=>0),
-                        array('campo'=>'salida','dato'=>$value['cantidad']),
-                        array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
-                        array('campo'=>'total_iva','dato'=>$value['iva']),
-                        array('campo'=>'subtotal','dato'=>$value['subtotal']),
-                        array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
-                        array('campo'=>'costo','dato'=>$value['precio_uni']),
-                        array('campo'=>'valor_total','dato'=>$value['total']),
-                        array('campo'=>'id_factura','dato'=>'.'),
-                        array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
-                        array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
-                        array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
-                        array('campo'=>'usuario','dato'=>$params['id_usuario']),
-                        array('campo'=>'proveedor','dato'=>''),
-                        array('campo'=>'cliente','dato'=>''),
-                        array('campo'=>'serie','dato'=>''),
-                        array('campo'=>'empresa','dato'=>$params['id_empresa']),
-                        array('campo'=>'id_ordenTrabajo','dato'=>$params['orden']),
-                    );
+                    if($value['servicio']=='0')
+                    {
+                        $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio='all',$value['referencia'],$id=false);
+                        $datos =  array(
+                            array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
+                            array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                            array('campo'=>'TP','dato'=>'CD'),
+                            array('campo'=>'entrada','dato'=>0),
+                            array('campo'=>'salida','dato'=>$value['cantidad']),
+                            array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
+                            array('campo'=>'total_iva','dato'=>$value['iva']),
+                            array('campo'=>'subtotal','dato'=>$value['subtotal']),
+                            array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
+                            array('campo'=>'costo','dato'=>$value['precio_uni']),
+                            array('campo'=>'valor_total','dato'=>$value['total']),
+                            array('campo'=>'id_factura','dato'=>'.'),
+                            array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                            array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                            array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                            array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                            array('campo'=>'proveedor','dato'=>''),
+                            array('campo'=>'cliente','dato'=>''),
+                            array('campo'=>'serie','dato'=>''),
+                            array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                            array('campo'=>'id_ordenTrabajo','dato'=>$params['orden']),
+                        );
 
-                    $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                        $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    }else{
+                         $kit = $this->articulos->kit_producto($params['id_empresa'],$value['idprod'],false);
+                        // print_r($kit);die();
+                        foreach ($kit as $key2 => $value2) {
+                            if($value2['servicio']=="0")
+                            {
+                                $total_iva = 0;
+                                $producto2 = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,'all',false,$value2['id_materia_prima']);
+                                if($producto2[0]['iva'])
+                                {
+                                    $valIva = (($params['iva_val']/100)+1);
+                                    $total_iva = number_format((($value2['cantida']*$producto2[0]['costo'])*$valIva),2,'.','');
+                                }
+
+                                // print_r($producto2);die();
+                                $datosKit =  array(
+                                    array('campo'=>'id_producto','dato'=>$value2['id_materia_prima']),
+                                    array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                                    array('campo'=>'TP','dato'=>'CD'),
+                                    array('campo'=>'entrada','dato'=>0),
+                                    array('campo'=>'salida','dato'=>$value2['cantida']),
+                                    array('campo'=>'valor_unitario','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'total_iva','dato'=>$total_iva),
+                                    array('campo'=>'subtotal','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'existencias','dato'=>($producto2[0]['stock']-1)),
+                                    array('campo'=>'costo','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'valor_total','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'id_factura','dato'=>'.'),
+                                    array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                                    array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                                    array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                                    array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                                    array('campo'=>'proveedor','dato'=>''),
+                                    array('campo'=>'cliente','dato'=>''),
+                                    array('campo'=>'serie','dato'=>''),
+                                    array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                                    array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                                );                       
+                                $this->ordenT->add('trans_kardex',$datosKit,$params['id_empresa']);
+                            }
+                        }
+                    }
                 }
 
                 return array('respuesta'=>1,'mensaje'=>'orden finalizada');  
@@ -424,7 +488,9 @@ class ordenesTrabajoApi extends ApiEndpoint
                $numsec = $this->secuenciales->numero_secuencial($params['id_empresa'],'OR_SERIE_'.str_replace('-','',$params['serie']),'OR',$params['serie'],1);
 
                $lineas = $this->ordenT->lineas_orden_trabajo($params['id_empresa'],$params['orden'],false,'ORT');
-               // print_r($params);die();
+               // print_r($lineas);die();
+
+
                 $total = 0; $subtotal = 0; $valor_iva = 0;
                 $sin_iva = 0;
                 $con_iva = 0;
@@ -493,32 +559,79 @@ class ordenesTrabajoApi extends ApiEndpoint
                 // ingresa kardex de salida
                 foreach ($lineas as $key => $value) {
                     // print_r($value);die();
-                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio=0,$value['referencia'],$id=false);
-                    $datos =  array(
-                        array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
-                        array('campo'=>'fecha','dato'=>date('Y-m-d')),
-                        array('campo'=>'TP','dato'=>'CD'),
-                        array('campo'=>'entrada','dato'=>0),
-                        array('campo'=>'salida','dato'=>$value['cantidad']),
-                        array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
-                        array('campo'=>'total_iva','dato'=>$value['iva']),
-                        array('campo'=>'subtotal','dato'=>$value['subtotal']),
-                        array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
-                        array('campo'=>'costo','dato'=>$value['precio_uni']),
-                        array('campo'=>'valor_total','dato'=>$value['total']),
-                        array('campo'=>'id_factura','dato'=>'.'),
-                        array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
-                        array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
-                        array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
-                        array('campo'=>'usuario','dato'=>$params['id_usuario']),
-                        array('campo'=>'proveedor','dato'=>''),
-                        array('campo'=>'cliente','dato'=>''),
-                        array('campo'=>'serie','dato'=>''),
-                        array('campo'=>'empresa','dato'=>$params['id_empresa']),
-                        array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
-                    );
 
-                    $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    if($value['servicio']=='0')
+                    {
+                        $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,'all',$value['referencia'],$id=false);
+                        $datos =  array(
+                            array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
+                            array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                            array('campo'=>'TP','dato'=>'CD'),
+                            array('campo'=>'entrada','dato'=>0),
+                            array('campo'=>'salida','dato'=>$value['cantidad']),
+                            array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
+                            array('campo'=>'total_iva','dato'=>$value['iva']),
+                            array('campo'=>'subtotal','dato'=>$value['subtotal']),
+                            array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
+                            array('campo'=>'costo','dato'=>$value['precio_uni']),
+                            array('campo'=>'valor_total','dato'=>$value['total']),
+                            array('campo'=>'id_factura','dato'=>'.'),
+                            array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                            array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                            array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                            array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                            array('campo'=>'proveedor','dato'=>''),
+                            array('campo'=>'cliente','dato'=>''),
+                            array('campo'=>'serie','dato'=>''),
+                            array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                            array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                        );
+
+                        $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    }else{
+                        $kit = $this->articulos->kit_producto($params['id_empresa'],$value['idprod'],false);
+
+                        // print_r($kit);die();
+                        foreach ($kit as $key2 => $value2) {
+                            if($value2['servicio']=="0")
+                            {
+                                $total_iva = 0;
+                                $producto2 = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,'all',false,$value2['id_materia_prima']);
+                                if($producto2[0]['iva'])
+                                {
+                                    $valIva = (($params['iva_val']/100)+1);
+                                    $total_iva = number_format((($value2['cantida']*$producto2[0]['costo'])*$valIva),2,'.','');
+                                }
+
+                                // print_r($producto2);die();
+                                $datosKit =  array(
+                                    array('campo'=>'id_producto','dato'=>$value2['id_materia_prima']),
+                                    array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                                    array('campo'=>'TP','dato'=>'CD'),
+                                    array('campo'=>'entrada','dato'=>0),
+                                    array('campo'=>'salida','dato'=>$value2['cantida']),
+                                    array('campo'=>'valor_unitario','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'total_iva','dato'=>$total_iva),
+                                    array('campo'=>'subtotal','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'existencias','dato'=>($producto2[0]['stock']-1)),
+                                    array('campo'=>'costo','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'valor_total','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'id_factura','dato'=>'.'),
+                                    array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                                    array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                                    array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                                    array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                                    array('campo'=>'proveedor','dato'=>''),
+                                    array('campo'=>'cliente','dato'=>''),
+                                    array('campo'=>'serie','dato'=>''),
+                                    array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                                    array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                                );                       
+                                $this->ordenT->add('trans_kardex',$datosKit,$params['id_empresa']);
+
+                            }
+                        }
+                    }
                 }
 
                 return array('respuesta'=>1,'mensaje'=>'orden finalizada');  
@@ -669,31 +782,77 @@ class ordenesTrabajoApi extends ApiEndpoint
                 // ingresa kardex de salida
                 foreach ($lineas as $key => $value) {
                     // print_r($value);die();
-                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio=0,$value['referencia'],$id=false);
-                    $datos =  array(
-                        array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
-                        array('campo'=>'fecha','dato'=>date('Y-m-d')),
-                        array('campo'=>'TP','dato'=>'CD'),
-                        array('campo'=>'entrada','dato'=>0),
-                        array('campo'=>'salida','dato'=>$value['cantidad']),
-                        array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
-                        array('campo'=>'total_iva','dato'=>$value['iva']),
-                        array('campo'=>'subtotal','dato'=>$value['subtotal']),
-                        array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
-                        array('campo'=>'costo','dato'=>$value['precio_uni']),
-                        array('campo'=>'valor_total','dato'=>$value['total']),
-                        array('campo'=>'id_factura','dato'=>$fact[0]['id']),
-                        array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR FACTURA:'.$params['serie'].' - '.$numsec[0]['numero']),
-                        array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
-                        array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
-                        array('campo'=>'usuario','dato'=>1),
-                        array('campo'=>'proveedor','dato'=>''),
-                        array('campo'=>'cliente','dato'=>''),
-                        array('campo'=>'serie','dato'=>''),
-                        array('campo'=>'empresa','dato'=>$params['id_empresa']),
-                        array('campo'=>'id_ordenTrabajo','dato'=>$params['orden']),
-                    );
-                    $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio='all',$value['referencia'],$id=false);
+                        
+                    if($value['servicio']=="0")
+                    {
+                        $datos =  array(
+                            array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
+                            array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                            array('campo'=>'TP','dato'=>'CD'),
+                            array('campo'=>'entrada','dato'=>0),
+                            array('campo'=>'salida','dato'=>$value['cantidad']),
+                            array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
+                            array('campo'=>'total_iva','dato'=>$value['iva']),
+                            array('campo'=>'subtotal','dato'=>$value['subtotal']),
+                            array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
+                            array('campo'=>'costo','dato'=>$value['precio_uni']),
+                            array('campo'=>'valor_total','dato'=>$value['total']),
+                            array('campo'=>'id_factura','dato'=>$fact[0]['id']),
+                            array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR FACTURA:'.$params['serie'].' - '.$numsec[0]['numero']),
+                            array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                            array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                            array('campo'=>'usuario','dato'=>1),
+                            array('campo'=>'proveedor','dato'=>''),
+                            array('campo'=>'cliente','dato'=>''),
+                            array('campo'=>'serie','dato'=>''),
+                            array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                            array('campo'=>'id_ordenTrabajo','dato'=>$params['orden']),
+                        );
+                        $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    }else{
+                         $kit = $this->articulos->kit_producto($params['id_empresa'],$value['idprod'],false);
+                        // print_r($kit);die();
+                        foreach ($kit as $key2 => $value2) {
+                            if($value2['servicio']=="0")
+                            {
+                                $total_iva = 0;
+                                $producto2 = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,'all',false,$value2['id_materia_prima']);
+                                if($producto2[0]['iva'])
+                                {
+                                    $valIva = (($params['iva_val']/100)+1);
+                                    $total_iva = number_format((($value2['cantida']*$producto2[0]['costo'])*$valIva),2,'.','');
+                                }
+
+                                // print_r($producto2);die();
+                                $datosKit =  array(
+                                    array('campo'=>'id_producto','dato'=>$value2['id_materia_prima']),
+                                    array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                                    array('campo'=>'TP','dato'=>'CD'),
+                                    array('campo'=>'entrada','dato'=>0),
+                                    array('campo'=>'salida','dato'=>$value2['cantida']),
+                                    array('campo'=>'valor_unitario','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'total_iva','dato'=>$total_iva),
+                                    array('campo'=>'subtotal','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'existencias','dato'=>($producto2[0]['stock']-1)),
+                                    array('campo'=>'costo','dato'=>$producto2[0]['costo']),
+                                    array('campo'=>'valor_total','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                    array('campo'=>'id_factura','dato'=>'.'),
+                                    array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                                    array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                                    array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                                    array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                                    array('campo'=>'proveedor','dato'=>''),
+                                    array('campo'=>'cliente','dato'=>''),
+                                    array('campo'=>'serie','dato'=>''),
+                                    array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                                    array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                                );                       
+                                $this->ordenT->add('trans_kardex',$datosKit,$params['id_empresa']);
+
+                            }
+                        }
+                    }
 
 
                     // para lista de facturas
@@ -885,31 +1044,78 @@ class ordenesTrabajoApi extends ApiEndpoint
                 // ingresa kardex de salida
                 foreach ($lineas as $key => $value) {
                     // print_r($value);die();
-                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio=0,$value['referencia'],$id=false);
-                    $datos =  array(
-                        array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
-                        array('campo'=>'fecha','dato'=>date('Y-m-d')),
-                        array('campo'=>'TP','dato'=>'CD'),
-                        array('campo'=>'entrada','dato'=>0),
-                        array('campo'=>'salida','dato'=>$value['cantidad']),
-                        array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
-                        array('campo'=>'total_iva','dato'=>$value['iva']),
-                        array('campo'=>'subtotal','dato'=>$value['subtotal']),
-                        array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
-                        array('campo'=>'costo','dato'=>$value['precio_uni']),
-                        array('campo'=>'valor_total','dato'=>$value['total']),
-                        array('campo'=>'id_factura','dato'=>$fact[0]['id']),
-                        array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR FACTURA:'.$params['serie'].' - '.$numsec[0]['numero']),
-                        array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
-                        array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
-                        array('campo'=>'usuario','dato'=>1),
-                        array('campo'=>'proveedor','dato'=>''),
-                        array('campo'=>'cliente','dato'=>''),
-                        array('campo'=>'serie','dato'=>''),
-                        array('campo'=>'empresa','dato'=>$params['id_empresa']),
-                        array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
-                    );
-                    $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    $producto = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,$servicio='all',$value['referencia'],$id=false);
+                    if($value['servicio']=="0")
+                    {
+                       
+                        $datos =  array(
+                            array('campo'=>'id_producto','dato'=>$producto[0]['id_productos']),
+                            array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                            array('campo'=>'TP','dato'=>'CD'),
+                            array('campo'=>'entrada','dato'=>0),
+                            array('campo'=>'salida','dato'=>$value['cantidad']),
+                            array('campo'=>'valor_unitario','dato'=>$value['precio_uni']),
+                            array('campo'=>'total_iva','dato'=>$value['iva']),
+                            array('campo'=>'subtotal','dato'=>$value['subtotal']),
+                            array('campo'=>'existencias','dato'=>($producto[0]['stock']-1)),
+                            array('campo'=>'costo','dato'=>$value['precio_uni']),
+                            array('campo'=>'valor_total','dato'=>$value['total']),
+                            array('campo'=>'id_factura','dato'=>$fact[0]['id']),
+                            array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR FACTURA:'.$params['serie'].' - '.$numsec[0]['numero']),
+                            array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                            array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                            array('campo'=>'usuario','dato'=>1),
+                            array('campo'=>'proveedor','dato'=>''),
+                            array('campo'=>'cliente','dato'=>''),
+                            array('campo'=>'serie','dato'=>''),
+                            array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                            array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                        );
+                        $this->ordenT->add('trans_kardex',$datos,$params['id_empresa']);
+                    }else{
+                          $kit = $this->articulos->kit_producto($params['id_empresa'],$value['idprod'],false);
+                            // print_r($kit);die();
+                            foreach ($kit as $key2 => $value2) {
+                                if($value2['servicio']=="0")
+                                {
+                                    $total_iva = 0;
+                                    $producto2 = $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query=false,$categoria=false,'all',false,$value2['id_materia_prima']);
+                                    if($producto2[0]['iva'])
+                                    {
+                                        $valIva = (($params['iva_val']/100)+1);
+                                        $total_iva = number_format((($value2['cantida']*$producto2[0]['costo'])*$valIva),2,'.','');
+                                    }
+
+                                    // print_r($producto2);die();
+                                    $datosKit =  array(
+                                        array('campo'=>'id_producto','dato'=>$value2['id_materia_prima']),
+                                        array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                                        array('campo'=>'TP','dato'=>'CD'),
+                                        array('campo'=>'entrada','dato'=>0),
+                                        array('campo'=>'salida','dato'=>$value2['cantida']),
+                                        array('campo'=>'valor_unitario','dato'=>$producto2[0]['costo']),
+                                        array('campo'=>'total_iva','dato'=>$total_iva),
+                                        array('campo'=>'subtotal','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                        array('campo'=>'existencias','dato'=>($producto2[0]['stock']-1)),
+                                        array('campo'=>'costo','dato'=>$producto2[0]['costo']),
+                                        array('campo'=>'valor_total','dato'=>($value2['cantida']*$producto2[0]['costo'])),
+                                        array('campo'=>'id_factura','dato'=>'.'),
+                                        array('campo'=>'detalle','dato'=>'SALIDA DE STOCK POR ORDEN DE TRABAJO:'.$ordenDet[0]['num_orden']),
+                                        array('campo'=>'fecha_Fab','dato'=>date('Y-m-d')),
+                                        array('campo'=>'fecha_Exp','dato'=>date('Y-m-d')),
+                                        array('campo'=>'usuario','dato'=>$params['id_usuario']),
+                                        array('campo'=>'proveedor','dato'=>''),
+                                        array('campo'=>'cliente','dato'=>''),
+                                        array('campo'=>'serie','dato'=>''),
+                                        array('campo'=>'empresa','dato'=>$params['id_empresa']),
+                                        array('campo'=>'id_ordenTrabajo','dato'=>$ordenDet[0]['id_orden']),
+                                    );                       
+                                    $this->ordenT->add('trans_kardex',$datosKit,$params['id_empresa']);
+
+                                }
+                            }
+                        }
+                    
 
 
                     // para lista de facturas
@@ -1002,5 +1208,22 @@ class ordenesTrabajoApi extends ApiEndpoint
            return array("respuesta" => -1, "mensaje" => "No se encontró ninguna imagen en la petición (campo 'foto').");
         }
         // print_r($params);die();
+    }
+
+    public function autorizarFactura($params)
+    {
+        if(!isset($params['idFactura'])) { return 'numero de factura no se encontro';}
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+        $parametros['fac'] = $params['idFactura'];
+        $parametros['empresa'] = $params['id_empresa'];
+        $parametros['tc'] = 'FA';
+
+        // print_r($parametros);die();
+
+        $resp = $this->sri-> Autorizar_factura_o_liquidacion($parametros);
+        return $resp;
+
+        print_r($resp);die();
     }
 }

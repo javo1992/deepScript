@@ -19,13 +19,13 @@ class inventarioApi extends ApiEndpoint
         // print_r($params);die();
         $query=false;
         $categoria=false;
-        $servicio=0;
+        $servicio='all';
         $referencia=false;
         $id=false;
 
         if(isset($params['query']) && $params['query']!= 0){  $query = $params['query'];}
         if(isset($params['categoria']) && $params['categoria']!= 0){  $categoria = $params['categoria'];}
-        if(isset($params['servicio']) && $params['servicio']!= 0){  $servicio = $params['servicio'];}
+        if(isset($params['servicio']) && $params['servicio']!= 'all'){  $servicio = $params['servicio'];}
         if(isset($params['referencia']) && $params['referencia']!= 0){  $referencia = $params['referencia'];}
         if(isset($params['idproducto']) && $params['idproducto']!= 0){  $id = $params['idproducto'];}
 

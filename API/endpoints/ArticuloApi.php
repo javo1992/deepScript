@@ -35,6 +35,57 @@ class ArticuloApi extends ApiEndpoint
         return $this->articulos->articulo_stock_precio_venta($params['id_empresa'],$query,$categoria,$servicio,$referencia,$id);
     }
 
+    public function articuloKit(array $params): array
+    {
+
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+        $id=false;
+        if(isset($params['idproducto']) && $params['idproducto']!=0) { $id = $params['idproducto']; }
+    
+        return $this->articulos->kit_producto($params['id_empresa'],$id);
+    }
+
+    public function addarticuloKit(array $params)
+    {
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+        if(!isset($params['padre']) || $params['padre']==0  || $params['padre']=='') { return array('respuesta'=>-1,'msj'=>'no se encontro padre'); }
+         if(!isset($params['hijo']) || $params['hijo']==0  || $params['hijo']=='') { return array('respuesta'=>-1,'msj'=>'no se encontro hijo'); }
+          if(!isset($params['cantidad']) || $params['cantidad']==0  || $params['cantidad']=='') { return array('respuesta'=>-1,'msj'=>'ingrese valor valido'); }
+
+          $data = $this->articulos->kit_producto($params['id_empresa'],$params['padre'],$params['hijo']);
+          if(count($data)==0)
+          {
+
+              $data = array(array('campo'=>'id_producto','dato'=>$params['padre']),
+                            array('campo'=>'id_materia_prima','dato'=>$params['hijo']),
+                            array('campo'=>'cantida','dato'=>$params['cantidad']),
+                );
+
+
+            return $this->articulos->insertar($data,'kit',$params['id_empresa']);
+        }else{
+            return array('respuesta'=>-1,'msj'=>'ya esta en el kit');
+        }
+        
+
+        print_r($params);die();
+
+    }
+
+    public  function deleteLineaKit(array $params)
+    {
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $datos = array( 
+                        array('campo'=>"id_kit",'dato'=>$params['id']),
+                    );
+
+        return $this->articulos->delete($datos,'kit',$params['id_empresa']);     
+
+    }
     public function addArticulo(array $params): array
     {
         $tokenData = $this->requireUser();

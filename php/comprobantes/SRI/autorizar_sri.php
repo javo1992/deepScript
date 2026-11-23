@@ -28,6 +28,7 @@ class autorizacion_sri
 	private $linkSriAutorizacion;
 	private $linkRecepcion;
 	private $JDK8;
+	private $id_empresa;
 	// Puedes generar una diferente usando la funcion $getIV()
 	
 	function __construct()
@@ -35,7 +36,7 @@ class autorizacion_sri
 		// $this->conn = new db();
 		$this->conn = new db();
 		$this->SRI = new linkSRI();
-		// $this->JDK8 = escapeshellarg("C:\\Program Files\\Java\\jdk-1.8\\bin\\");
+		// $this->JDK8 = escapeshellarg("C:\\Program Files\\Java\\\jdk1.8.0_202\\bin\\");
 		$this->JDK8 = "";
 	}
 
@@ -67,6 +68,8 @@ class autorizacion_sri
 		$empresa = $this->conn->datos($sql,$parametros['empresa']);
 		$factura = $this->conn->datos($sql2,$parametros['empresa']);
 
+		$this->id_empresa = $parametros['empresa'] ;
+		$cabecera['empresa'] = $parametros['empresa'] ;
 		$cabecera['ambiente']=$empresa[0]['Ambiente'];
 	    $cabecera['ruta_ce']=$empresa[0]['Ruta_Certificado'];
 	    $cabecera['clave_ce']=$empresa[0]['Clave_Certificado'];
@@ -223,6 +226,22 @@ class autorizacion_sri
 			    $cabecera['ClaveAcceso'] =$this->Clave_acceso($cabecera['Fecha'],$cabecera['cod_doc'],$cabecera['serie'],$cabecera['factura'],$cabecera['ambiente'],$cabecera['ruc_principal']);
 			    // print_r($cabecera);print_r($detalle);die();
 
+			    $resp =  $this->comprobar_xml_sri($cabecera['ClaveAcceso'],$this->linkSriAutorizacion,$cabecera['carpeta']);
+			    if(isset($resp[0]) && $resp[0]==1)
+   		 		{
+   		 			
+   		 			if($cabecera['cod_doc']=='01')
+					{
+					 $resp_auto = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$this->id_empresa);
+					}else
+					{
+						$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$this->id_empresa);
+					}
+   		 			$this->actualizar_saldo_empresa();
+   		 			return $resp;
+   		 		}
+
+
 	           $xml = $this->generar_xml($cabecera,$detalle);
 	           // die();
 
@@ -252,10 +271,10 @@ class autorizacion_sri
 			   		 			
 			   		 			if($cabecera['cod_doc']=='01')
 								{
-								 $resp_auto = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$_SESSION['INICIO']['ID_EMPRESA']);
+								 $resp_auto = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$this->id_empresa);
 								}else
 								{
-									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$_SESSION['INICIO']['ID_EMPRESA']);
+									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'A',$this->id_empresa);
 								}
 			   		 			$this->actualizar_saldo_empresa();
 			   		 			return $resp;
@@ -264,10 +283,10 @@ class autorizacion_sri
 			   		 			
 			   		 			if($cabecera['cod_doc']=='01')
 								{
-								$resp_auto = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$_SESSION['INICIO']['ID_EMPRESA']);
+								$resp_auto = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$this->id_empresa);
 								}else
 								{
-									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$_SESSION['INICIO']['ID_EMPRESA']);
+									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$this->id_empresa);
 								}
 
 
@@ -280,10 +299,10 @@ class autorizacion_sri
 			   		 		
 			   		 		if($cabecera['cod_doc']=='01')
 								{
-								$resp = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$_SESSION['INICIO']['ID_EMPRESA']);
+								$resp = $this->actualizar_datos_CE($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$this->id_empresa);
 								}else
 								{
-									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$_SESSION['INICIO']['ID_EMPRESA']);
+									$this->actualizar_datos_LC($cabecera['ClaveAcceso'],$cabecera['tc'],$cabecera['serie'],$cabecera['factura'],$cabecera['Entidad'],$cabecera['Autorizacion'],'R',$this->id_empresa);
 								}
 			   		 		return $enviar_sri;
 			   		 	}
@@ -637,7 +656,7 @@ class autorizacion_sri
 	$empresa = $cabecera['item'];
 	$this->crear_carpetas($entidad,$empresa,$cabecera['carpeta']);
 	$ambiente =$cabecera['ambiente'];
-	$RIMPE = $this->tipo_contribuyente($cabecera['ruc_principal']);
+	$RIMPE = $this->tipo_contribuyente($cabecera['ruc_principal'],$cabecera['empresa']);
 	/*
 	$sucursal = $this->catalogo_lineas('RE',$cabecera['Serie_GR']);
 	if(count($sucursal)>0)
@@ -2593,7 +2612,7 @@ class autorizacion_sri
     9 Dígito Verificador (módulo 11 )       Numérico       1*/
 	function generar_xml($cabecera,$detalle)
 	{
-			$RIMPE =  $this->tipo_contribuyente($cabecera['ruc_principal']);
+			$RIMPE =  $this->tipo_contribuyente($cabecera['ruc_principal'],$cabecera['empresa']);
 	   	    $entidad=$cabecera['Entidad']; //cambiar por la entidad
 		    $empresa=$cabecera['item'];
 		    $numero=$this->generaCeros($cabecera['factura'], '9');
@@ -3032,8 +3051,17 @@ class autorizacion_sri
     // 0 para devueltas o no autorizadas
     function comprobar_xml_sri($clave_acceso,$link_autorizacion,$carpeta)
     {
-    	$entidad =$_SESSION['INICIO']['ID_EMPRESA'];
-    	$empresa =$_SESSION['INICIO']['ID_EMPRESA'];
+    	// $entidad =$_SESSION['INICIO']['ID_EMPRESA'];
+    	// $empresa =$_SESSION['INICIO']['ID_EMPRESA'];
+    	if($this->id_empresa=='')
+    	{
+    		$entidad = $_SESSION['INICIO']['ID_EMPRESA'];
+    		$empresa = $_SESSION['INICIO']['ID_EMPRESA'];
+    	}else{
+    		$entidad = $this->id_empresa ;
+    		$empresa = $this->id_empresa ;
+    	}
+
     	$comprobar_sri = dirname(__DIR__).'/SRI/firmar/JavClientSri.jar';
     	$url_autorizado=dirname(__DIR__).'/entidades/entidad_'.$entidad."/CE".$empresa.'/'.$carpeta.'/Autorizados/';
  	    $url_No_autorizados =dirname(__DIR__).'/entidades/entidad_'.$entidad."/CE".$empresa.'/'.$carpeta.'/No_autorizados/';
@@ -3069,8 +3097,14 @@ class autorizacion_sri
     //envia el xml asia el sri
     function enviar_xml_sri($clave_acceso,$url_recepcion,$carpeta)
     {
-    	$entidad = $_SESSION['INICIO']['ID_EMPRESA'];
-    	$empresa = $_SESSION['INICIO']['ID_EMPRESA'];
+    	if($this->id_empresa=='')
+    	{
+    		$entidad = $_SESSION['INICIO']['ID_EMPRESA'];
+    		$empresa = $_SESSION['INICIO']['ID_EMPRESA'];
+    	}else{
+    		$entidad = $this->id_empresa ;
+    		$empresa = $this->id_empresa ;
+    	}
 
     	$ruta_firmados=dirname(__DIR__).'/entidades/entidad_'.$entidad."/CE".$empresa.'/'.$carpeta.'/Firmados/';
     	$ruta_enviados=dirname(__DIR__).'/entidades/entidad_'.$entidad."/CE".$empresa.'/'.$carpeta.'/Enviados/';
@@ -3157,7 +3191,7 @@ class autorizacion_sri
 
     function actualizar_saldo_empresa()
     {
-		$id_empresa = $_SESSION['INICIO']['ID_EMPRESA'];
+		$id_empresa = $this->id_empresa;
 		$con = $this->conn->conexion($id_empresa);
 		$sql = "SELECT * FROM empresa WHERE id_empresa = '".$id_empresa."'";
 		$empresa = $this->conn->datos($sql,$id_empresa);
@@ -3189,15 +3223,19 @@ class autorizacion_sri
 
     }
 
-    function tipo_contribuyente($RUC)
+    function tipo_contribuyente($RUC,$id_empresa=false)
     {
+    	if(!$id_empresa)
+    	{
+    		$id_empresa = $_SESSION['INICIO']['ID_EMPRESA'];
+    	}
     	$AgenteRetencion = '.';
     	$MicroEmpresa = '.';
    	    $ContribuyenteEspecial = 0;
 		$RimpeE = 0;
 		$RimpeP = 0;
     	$sql = "SELECT * FROM lista_tipo_contribuyente WHERE RUC = '".$RUC."'";
-    	$datos = $this->conn->datos($sql,$_SESSION['INICIO']['ID_EMPRESA']);
+    	$datos = $this->conn->datos($sql,$id_empresa);
     	if(count($datos)>0)
     	{
     		if($datos[0]['RIMPE_P'] == 1){ 

@@ -84,7 +84,7 @@ class alimentar_stockM
 		// return $this->db->sql_string($sql,$_SESSION['INICIO']['ID_EMPRESA']);
 	}
 
-	function lista_articulos_stock($idempresa,$query=false,$categoria=false,$servicio=0,$referencia=false,$id=false)
+	function lista_articulos_stock($idempresa,$query=false,$categoria=false,$servicio='all',$referencia=false,$id=false)
 	{
 					$sql = "SELECT 
 					    P.id_productos,
@@ -97,14 +97,17 @@ class alimentar_stockM
 					    P.iva, 
 					    P.min,
 					    P.max,
-					    P.uni_medida
-
+					    P.uni_medida,
+					    P.servicio
 					FROM productos P
 					LEFT JOIN trans_kardex TK 
 					       ON P.id_productos = TK.id_producto 
 					      AND P.id_empresa   = TK.empresa
-					WHERE P.id_empresa = ".$idempresa."
-					AND servicio = '".$servicio."'";
+					WHERE P.id_empresa = ".$idempresa." ";
+					if($servicio!='all')
+					{
+						$sql.=" AND servicio = '".$servicio."'";
+					}
 					if($categoria)
 					{
 						$sql.=" AND categoria= '".$categoria."' ";

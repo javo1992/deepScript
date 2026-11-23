@@ -46,9 +46,10 @@ class ordenTrabajoM
 
 	function lista_ordenes_trabajo_all($idempresa,$estado =false,$fecha=false,$placa=false,$id=false)
 	{
-		$sql = "SELECT * 
-				FROM ordenes_trabajo 
-				where id_empresa = ".$idempresa."";
+		$sql =" SELECT O.*,F.id_factura,F.estado_factura 
+				FROM ordenes_trabajo O
+        		LEFT JOIN facturas F ON O.id_orden = F.id_pedido AND O.id_empresa = F.id_empresa
+				where O.id_empresa = ".$idempresa."";
 				if($estado)
 				{
 					$sql.=" AND estado_orden = '".$estado."'";
@@ -137,7 +138,7 @@ class ordenTrabajoM
 
 	function lineas_orden_trabajo($idempresa,$orden,$id=false,$TC=false)
 	{
-		$sql = "SELECT L.*,C.nombre as categoria
+		$sql = "SELECT L.*,C.nombre as categoria,P.servicio,P.id_productos as idprod
 				FROM lineas_orden_trabajo L 
 				INNER JOIN productos P ON L.referencia = P.referencia
 				INNER JOIN categoria C ON P.categoria = C.id_categoria

@@ -38,9 +38,11 @@ class lista_articulosM
 		 $rest = $this->db->update($tabla,$datos,$where,$_SESSION['INICIO']['ID_EMPRESA']);	   
 		return $rest;
 	}
-	function delete($datos,$tabla)
+	function delete($datos,$tabla,$idempresa=false)
 	{
-		 $rest = $this->db->delete($tabla,$datos,$_SESSION['INICIO']['ID_EMPRESA']);	   
+		if(!$idempresa){ $idempresa = $_SESSION['INICIO']['ID_EMPRESA']; }
+		
+		 $rest = $this->db->delete($tabla,$datos, $idempresa);	   
 		return $rest;
 		
 	}
@@ -221,7 +223,7 @@ class lista_articulosM
     	return $this->db->datos($sql,$_SESSION['INICIO']['ID_EMPRESA']);
     }
 
-    function articulo_stock_precio_venta($idempresa,$query=false,$categoria=false,$servicio=0,$referencia=false,$id=false)
+    function articulo_stock_precio_venta($idempresa,$query=false,$categoria=false,$servicio='all',$referencia=false,$id=false)
     {
     	$sql = "SELECT 
 					    P.id_productos,
@@ -242,8 +244,11 @@ class lista_articulosM
 					LEFT JOIN trans_kardex TK 
 					       ON P.id_productos = TK.id_producto 
 					      AND P.id_empresa   = TK.empresa
-					WHERE P.id_empresa = ".$idempresa."
-					AND servicio = '".$servicio."'";
+					WHERE P.id_empresa = ".$idempresa."";
+					if($servicio!='all')
+					{
+						$sql.=" AND servicio = '".$servicio."'";
+					}
 					if($categoria)
 					{
 						$sql.=" AND categoria= '".$categoria."' ";
@@ -301,6 +306,26 @@ class lista_articulosM
 					}
 
     	return $this->db->datos($sql,$idempresa);
+    }
+
+    function kit_producto($idempresa,$idproducto=false,$idmateria=false)
+    {
+    	$sql = "SELECT K.id_kit,K.id_producto,P.nombre,cantida,P.servicio,K.id_materia_prima 
+    			FROM kit K 
+    			INNER JOIN productos P  ON K.id_materia_prima = P.id_productos
+    			WHERE P.id_empresa = '".$idempresa."' ";
+    			if($idproducto)
+    			{
+    				$sql.="AND id_producto ='".$idproducto."' ";
+    			}
+    			if($idmateria)
+    			{
+    				$sql.="AND id_materia_prima ='".$idmateria."' ";
+    			}
+
+    			// print_r($sql);die();
+    	return $this->db->datos($sql,$idempresa);
+
     }
 
 
