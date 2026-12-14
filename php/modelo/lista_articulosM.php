@@ -225,7 +225,7 @@ class lista_articulosM
 
     function articulo_stock_precio_venta($idempresa,$query=false,$categoria=false,$servicio='all',$referencia=false,$id=false)
     {
-    	$sql = "SELECT 
+    	$sql = "SELECT
 					    P.id_productos,
 					    P.referencia,
 					    P.nombre,
@@ -272,7 +272,8 @@ class lista_articulosM
 					    P.referencia,
 					    P.nombre,
 					    P.precio_uni,
-					    P.categoria;";
+					    P.categoria 
+				LIMIT 50; ";
 
 		// print_r($sql);die();
 

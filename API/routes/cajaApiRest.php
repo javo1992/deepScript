@@ -11,6 +11,7 @@ return [
         '/CajadetalleCierre/{idcaja}' => ['endpoint' => 'cajaApi','action'   => 'CajadetalleCierre','auth'     => 'required', ],
         '/ListaCaja/{fechaActual}/{estado}' => ['endpoint' => 'cajaApi','action'   => 'ListaCaja','auth'     => 'required', ],
         '/listaEgresos/{idcaja}' => ['endpoint' => 'cajaApi','action'   => 'listaEgresos','auth'     => 'required', ],
+        '/reporteCaja' => ['endpoint' => 'cajaApi','action'   => 'reporteCaja','auth'     => 'required', ],
     ],
 
     'PUT' => [

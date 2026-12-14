@@ -57,6 +57,33 @@ class inventarioApi extends ApiEndpoint
         return $this->inventario->lista_kardex($params['id_empresa'],$query,$categoria,$servicio,$referencia,$id,$entradas);
     }
 
+    public function reporteInventario(array $params): array
+    {
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $query=false;
+        $categoria=false;
+        $servicio='all';
+        $entradas = 'all';
+        $referencia=false;
+        $id=false;
+
+        if(isset($params['query']) && $params['query']!= 0){  $query = $params['query'];}
+        if(isset($params['categoria']) && $params['categoria']!= 0){  $categoria = $params['categoria'];}
+        if(isset($params['servicio']) && $params['servicio']!= 'all'){  $servicio = $params['servicio'];}
+        if(isset($params['referencia']) && $params['referencia']!= 0){  $referencia = $params['referencia'];}
+        if(isset($params['idproducto']) && $params['idproducto']!= 0){  $id = $params['idproducto'];}
+
+         $stock = $this->inventario->lista_kardex_minimos($params['id_empresa'],$query,$categoria,$servicio,$referencia,$id,$entradas,$minimo=1);
+
+         // print_r($stock);die();
+   
+        $data = $this->inventario->lista_articulos_stock($params['id_empresa'],$query,$categoria,$servicio,$referencia,$id);
+
+        return array('total_productos'=>count($data),'total_minimo'=>count($stock));
+    }
+
 
 
 }

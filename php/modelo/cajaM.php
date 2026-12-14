@@ -25,13 +25,43 @@ class cajaM
 		return $this->db->delete($tabla,$datos,$id_empresa);
 	}
 
+	function buscar_caja_only($idempresa,$id=false,$fecha=false,$estado='all')
+	{
+		$sql = "SELECT * 
+				FROM caja 
+				WHERE id_empresa = '".$idempresa."' ";
+				if($estado!='all')
+				{
+					if($estado)
+					{
+						$sql.=" AND estado_caja = '".$estado."'";
+					}else{
+						$sql.=" AND estado_caja = '".$estado."'";						
+					}
+				}
+				if($fecha)
+				{
+					$sql.=" AND fecha_caja = '".$fecha."'";
+				} 
+				if($id)
+				{
+					$sql.=" AND id_caja = '".$id."'";
+				} 
+				$sql.=" ORDER BY id_caja DESC";
+				// print_r($sql);die();
+
+		return $this->db->datos($sql,$idempresa);
+	}
+
 	function buscar_caja_abierta($idempresa,$fecha,$estado=1)
 	{
 		$sql = "SELECT * 
 				FROM caja 
 				WHERE id_empresa = '".$idempresa."' 
 				AND fecha_caja = '".$fecha."' 
-				AND estado_caja = '".$estado."'";
+				AND estado_caja = '".$estado."'
+				ORDER BY id_caja DESC";
+				// print_r($sql);die();
 
 		return $this->db->datos($sql,$idempresa);
 	}
@@ -41,7 +71,7 @@ class cajaM
 		$sql = "SELECT c.id_caja,c.id_usuario,fecha_caja,valor_inicial,valor_final,faltante_caja,sobrante_caja,total_egresos,total_efectivo,total_transferencias,observacion,c.id_empresa,estado_caja,nombre,COALESCE(SUM(p.valor_pago), 0) AS total
 				FROM caja c
 				INNER JOIN usuario u ON c.id_usuario = u.id_usuario 
-				LEFT JOIN pagos_caja p ON c.id_caja = p.id_caja AND p.id_empresa = c.id_empresa
+				LEFT JOIN pagos_caja p ON c.id_caja = p.id_caja AND p.id_empresa = c.id_empresa AND p.fecha = c.fecha_caja
 				WHERE c.id_empresa = '".$idempresa."' ";
 				if($fecha!=0)
 				{
@@ -75,7 +105,7 @@ class cajaM
 		$sql = "SELECT c.id_caja as id,c.id_usuario,fecha_caja as fechaApertura,valor_inicial as montoInicial,valor_final,faltante_caja,sobrante_caja,total_egresos,total_efectivo,total_transferencias,observacion,c.id_empresa,estado_caja as estado,nombre as responsable,COALESCE(SUM(p.valor_pago), 0) AS totalCaja
 				FROM caja c
 				INNER JOIN usuario u ON c.id_usuario = u.id_usuario 
-				LEFT JOIN pagos_caja p ON c.id_caja = p.id_caja AND p.id_empresa = c.id_empresa
+				LEFT JOIN pagos_caja p ON c.id_caja = p.id_caja AND p.id_empresa = c.id_empresa AND c.fecha_caja = p.fecha
 				WHERE c.id_empresa = '".$idempresa."' ";
 				if($fecha!=0)
 				{
@@ -108,27 +138,93 @@ class cajaM
 	}
 
 
-	function lista_pagos($idempresa,$caja=false)
+	function lista_pagos($idempresa,$caja=false,$estado=1)
 	{
-		$sql = "SELECT id_pagos,valor_pago,id_factura,forma_pago,fecha,mesa,detalle,inicial,estado,id_orden,id_caja,id_usuario,id_empresa
-				FROM pagos_caja 
-				WHERE id_empresa = '".$idempresa."' 
-				AND estado= 1 ";
+		$sql = "SELECT id_pagos,valor_pago,id_factura,forma_pago,fecha,mesa,detalle,inicial,estado,id_orden,P.id_caja,P.id_usuario,P.id_empresa
+				FROM pagos_caja P
+				INNER JOIN caja C ON P.fecha = C.fecha_caja AND P.id_empresa = C.id_empresa AND P.id_caja = C.id_caja
+				WHERE P.id_empresa  = '".$idempresa."' 
+				AND estado=  ".$estado;
 				if($caja)
 				{
-					$sql.=" AND id_caja = '".$caja."'";
+					$sql.=" AND  P.id_caja = '".$caja."'";
 				}
 				// print_r($sql);die();
 
 		return $this->db->datos($sql,$idempresa);
 	}
 
-	function lista_egresos($idempresa,$caja=false)
+	function total_pagos_caja($idempresa,$caja=false,$estado='all',$fecha=false)
+	{
+		$sql = "SELECT PC.id_caja,SUM(valor_pago) as total
+				FROM pagos_caja PC
+				INNER JOIN caja C ON PC.id_caja = C.id_caja and PC.id_empresa = C.id_empresa AND PC.fecha = C.fecha_caja
+				WHERE PC.id_empresa = '".$idempresa."' 
+				AND estado = 1";
+				if($estado!='all')
+				{
+					if($estado)
+					{
+						$sql.=" AND estado_caja=".$estado;
+					}else{						
+						$sql.=" AND estado_caja=".$estado;
+					}
+				}
+				if($caja)
+				{
+					$sql.=" AND PC.id_caja = '".$caja."'";
+				}
+				if($fecha)
+				{
+					$sql.=" AND PC.fecha = '".$fecha."'";
+				}
+				// print_r($sql);die();
+
+		return $this->db->datos($sql,$idempresa);
+	}
+
+	function lista_pagos_all($idempresa,$caja=false,$fecha=false,$estado='all',$inicial=false)
+	{
+		$sql = "SELECT SUM(valor_pago) as valor
+				FROM pagos_caja 
+				WHERE id_empresa = '".$idempresa."' ";
+				if($estado !='all')
+				{
+					if($estado)
+					{
+						$sql.=" AND estado = '".$estado."'";
+					}else{
+						$sql.=" AND estado = '".$estado."'";
+					}
+				}
+
+				if($fecha)
+				{
+					$sql.=" AND fecha = '".$fecha."'";
+				}
+				
+				if($caja)
+				{
+					$sql.=" AND id_caja = '".$caja."'";
+				}
+
+				if($inicial)
+				{
+					$sql.=" AND inicial = '".$inicial."'";
+				}
+
+				// print_r($sql);die();
+
+		return $this->db->datos($sql,$idempresa);
+	}
+
+
+	function lista_egresos($idempresa,$caja=false,$estado=1)
 	{
 		$sql = "SELECT id_pagos,valor_pago,id_factura,forma_pago,fecha,mesa,detalle,inicial,estado,id_orden,id_caja,id_usuario,id_empresa
 				FROM egresos_caja 
 				WHERE id_empresa = '".$idempresa."' 
-				AND estado= 1 ";
+				AND estado= ".$estado;
 				if($caja)
 				{
 					$sql.=" AND id_caja = '".$caja."'";

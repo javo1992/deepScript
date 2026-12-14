@@ -6,6 +6,7 @@ require_once(dirname(__DIR__,2).'/php/modelo/clienteM.php');
 require_once(dirname(__DIR__,2).'/php/modelo/lista_facturaM.php');
 require_once(dirname(__DIR__,2).'/php/modelo/alimentar_stockM.php');
 require_once(dirname(__DIR__,2).'/php/comprobantes/SRI/autorizar_sri.php');
+require_once(dirname(__DIR__,2).'/php/modelo/cajaM.php');
 
 class ordenesTrabajoApi extends ApiEndpoint
 {
@@ -27,6 +28,7 @@ class ordenesTrabajoApi extends ApiEndpoint
         $this->cliente = new clienteM();
         $this->facturas = new lista_facturaM();
         $this->inventario = new alimentar_stockM();
+        $this->caja = new cajaM();
         $this->sri = new autorizacion_sri();
     }
 
@@ -369,7 +371,8 @@ class ordenesTrabajoApi extends ApiEndpoint
                                 array('campo'=>'total','dato'=>$total),
                                 array('campo'=>'subtotal','dato'=>$subtotal),
                                 array('campo'=>'iva','dato'=>$valor_iva),
-                                array('campo'=>'Tipo_pago','dato'=>$params['tipoPago'])
+                                array('campo'=>'Tipo_pago','dato'=>$params['tipoPago']),
+                                array('campo'=>'fecha','dato'=>date('Y-m-d'))
                             );
 
                 $where =  array(array('campo'=>'id_orden','dato'=>$params['orden']));
@@ -721,7 +724,8 @@ class ordenesTrabajoApi extends ApiEndpoint
                                 array('campo'=>'total','dato'=>$total),
                                 array('campo'=>'subtotal','dato'=>$subtotal),
                                 array('campo'=>'iva','dato'=>$valor_iva),
-                                array('campo'=>'Tipo_pago','dato'=>$params['tipoPago'])
+                                array('campo'=>'Tipo_pago','dato'=>$params['tipoPago']),
+                                array('campo'=>'fecha','dato'=>date('Y-m-d'))
                             );
 
                 $where =  array(array('campo'=>'id_orden','dato'=>$params['orden']));
@@ -1224,6 +1228,34 @@ class ordenesTrabajoApi extends ApiEndpoint
         $resp = $this->sri-> Autorizar_factura_o_liquidacion($parametros);
         return $resp;
 
-        print_r($resp);die();
+        // print_r($resp);die();
+    }
+
+    public function reporteTaller($params)
+    {
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $pago_valor = 0;
+        $caja_ini_estado = 0;
+        $orden =  $this->ordenT->lista_ordenes_trabajo($params['id_empresa'],'F',false,false,false);
+        $caja_ini = $this->caja->buscar_caja_abierta($params['id_empresa'],date('Y-m-d'),$estado=1);
+
+        // print_r($caja_ini);die();
+        if(count($caja_ini)>0)
+        {
+            $pagos = $this->caja->total_pagos_caja($params['id_empresa'],$caja_ini[0]['id_caja'],1,date('Y-m-d'));
+            if(count($pagos))
+            {
+                $pago_valor = $pagos[0]['total'];
+            }
+        }
+        
+        if(count($caja_ini)>0)
+        {
+            $caja_ini_estado = 1;
+        }
+
+        return array('en_taller'=>count($orden),'total_caja'=>number_format($pago_valor,2,'.',''),'caja_estado'=>$caja_ini_estado);
     }
 }

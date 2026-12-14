@@ -1,5 +1,6 @@
 <?php
 require_once(dirname(__DIR__,2).'/php/modelo/cajaM.php');
+date_default_timezone_set('America/Guayaquil');
 
 class cajaApi extends ApiEndpoint
 {
@@ -170,7 +171,9 @@ class cajaApi extends ApiEndpoint
             $total_efectivo = 0;
             $total_transferencias = 0;
             $total_otros = 0;
-            $pagos = $this->caja->lista_pagos($params['id_empresa'],$params['idcaja']);
+            $caja = $this->caja->buscar_caja_only($params['id_empresa'],$params['idcaja']);
+            // print_r($caja);die();
+            $pagos = $this->caja->lista_pagos($params['id_empresa'],$params['idcaja'],$caja[0]['estado_caja']);
 
              // print_r($pagos);die();
 
@@ -192,18 +195,34 @@ class cajaApi extends ApiEndpoint
             }
 
             $total_egresos = 0;
-            $egresos = $this->caja->lista_egresos($params['id_empresa'],$params['idcaja']);
+            $total_egresos_tra = 0;
+            $egresos = $this->caja->lista_egresos($params['id_empresa'],$params['idcaja'],$caja[0]['estado_caja']);
             foreach ($egresos as $key => $value) {
+                if($value['forma_pago']=='01')
+                {
                  $total_egresos+=$value['valor_pago'];
+                }else{
+                    $total_egresos_tra+=$value['valor_pago'];
+                }
             }
 
 
-            $total_caja = ($total_inicio +$total_efectivo +$total_transferencias +$total_otros) - $total_egresos;
-            $total_efectivo_dia = ($total_efectivo+$total_inicio) -$total_egresos;
+            $total_caja = $total_inicio +($total_efectivo-$total_egresos ) + ($total_transferencias-$total_egresos_tra) + $total_otros;
+            $total_efectivo_dia = ($total_efectivo -$total_egresos);
+            $total_tran_dia = ($total_transferencias -$total_egresos_tra);
 
-            $data =  array('caja_inicial'=>$total_inicio,'total_efectivo'=>number_format($total_efectivo,2,'.',''),'total_transferencias'=>number_format($total_transferencias,2,'.',''),'total_otros'=>number_format($total_otros,2,'.',''),'total_egresos'=>number_format($total_egresos,2,'.',''),'total_caja'=>number_format($total_caja,2,'.',''),'total_efectivo_dia'=>number_format($total_efectivo_dia,2,'.',''));
+                $data =  array( 'caja_inicial'=>$total_inicio,
+                            'total_transferencias'=>number_format($total_transferencias,2,'.',''),
+                            'total_egresos_tran'=>number_format($total_egresos_tra,2,'.',''),
+                            'total_total_tran'=>number_format($total_tran_dia,2,'.',''),
+                            'total_efectivo'=>number_format($total_efectivo,2,'.',''),
+                            'total_egresos'=>number_format($total_egresos,2,'.',''),
+                            'total_efectivo_dia'=>number_format($total_efectivo_dia,2,'.',''),
+                            'total_otros'=>number_format($total_otros,2,'.',''),
+                            'total_caja'=>number_format($total_caja,2,'.','')
+                        );
 
-            return $data;
+                return $data;
          } catch (Exception $e) {
 
             return $e;
@@ -347,6 +366,31 @@ class cajaApi extends ApiEndpoint
                         array('campo'=>"id_caja",'dato'=>$params['id']),
                     );
         return $this->caja->update('caja',$datos,$where,$params['id_empresa']);
+    }
+
+    public function reporteCaja(array $params)
+    {
+
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $caja_ini = $this->caja->buscar_caja_abierta($params['id_empresa'],date('Y-m-d'),$estado=1);
+        // print_r($caja_ini);die();
+        if(count($caja_ini)>0)
+        {
+            $pagos = $this->caja->total_pagos_caja($params['id_empresa'],$caja_ini[0]['id_caja'],1,date('Y-m-d'));
+            if(count($pagos))
+            {
+                $pago_valor = $pagos[0]['total'];
+            }
+        }
+        
+        if(count($caja_ini)>0)
+        {
+            $caja_ini_estado = 1;
+        }
+
+        return array('total_caja'=>number_format($pago_valor,2,'.',''),'caja_estado'=>$caja_ini_estado);
     }
 
 }

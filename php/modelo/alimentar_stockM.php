@@ -165,7 +165,7 @@ class alimentar_stockM
 			{
 				$sql.=" AND referencia = '".$referencia."'";
 			}
-			if($servicio)
+			if($servicio && $servicio!='all')
 			{
 				if($servicio==1)
 				{
@@ -190,9 +190,73 @@ class alimentar_stockM
 			// print_r($sql);die();
 
 			return $this->db->datos($sql,$idempresa);
+    }
 
+    function lista_kardex_minimos($idempresa,$query=false,$categoria=false,$servicio=false,$referencia=false,$id=false,$entradas='all',$minimos='all')
+    {
+    		$sql = "SELECT *
+					FROM (
+						SELECT 
+					    P.id_productos,
+					    P.referencia,
+					    P.nombre,
+					    P.precio_uni,
+					    COALESCE(MAX(TK.costo),0)                                AS costo,
+					    COALESCE(SUM(TK.entrada) - SUM(TK.salida), 0) AS stock,
+					    P.categoria,
+					    P.iva, 
+					    P.min,
+					    P.max,
+					    P.uni_medida,
+					    P.servicio
+					FROM productos P
+					LEFT JOIN trans_kardex TK 
+					       ON P.id_productos = TK.id_producto 
+					      AND P.id_empresa   = TK.empresa
+					WHERE P.id_empresa = ".$idempresa." ";
+					if($servicio!='all')
+					{
+						$sql.=" AND servicio = '".$servicio."'";
+					}
+					if($categoria)
+					{
+						$sql.=" AND categoria= '".$categoria."' ";
+					}  
+					if($query)
+					{
+						$sql.=" AND (nombre like '%".$query."%' OR referencia  like '%".$query."%') ";
+					}   
 
+					if($id)
+					{
+						$sql.=" AND id_productos= '".$id."' ";
+					}  
+					if($referencia)
+					{
+						$sql.=" AND referencia = '".$referencia."'";
+					}
 
+					$sql.=" GROUP BY 
+					    P.id_productos,
+					    P.referencia,
+					    P.nombre,
+					    P.precio_uni,
+					    P.categoria
+				) AS sub
+				WHERE 1=1";
+				if($minimos!='all')
+				{
+					if($minimos)
+					{
+						$sql.=" AND sub.stock < sub.min;";
+					}else{
+						$sql.=" AND sub.stock > sub.max;";						
+					}
+				}
+
+			// print_r($sql);die();
+
+			return $this->db->datos($sql,$idempresa);
     }
 }
 

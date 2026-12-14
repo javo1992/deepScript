@@ -67,7 +67,7 @@ class ordenTrabajoM
 					$sql.=" AND id_orden = '".$id."'";
 				}
 
-				$sql.=" ORDER BY id_orden DESC";
+				$sql.=" ORDER BY fecha DESC";
 			// print_r($sql);die();
 		return $this->db->datos($sql,$idempresa);
 	}
