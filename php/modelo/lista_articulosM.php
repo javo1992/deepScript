@@ -272,8 +272,8 @@ class lista_articulosM
 					    P.referencia,
 					    P.nombre,
 					    P.precio_uni,
-					    P.categoria 
-				LIMIT 50; ";
+					    P.categoria ";
+		// $sql.="		LIMIT 50; ";
 
 		// print_r($sql);die();
 
