@@ -3,11 +3,13 @@ return [
 'POST' => [  
     '/ordenesTrabajo' => [  'endpoint' => 'ordenesTrabajoApi', 'action' => 'addOrdenes', 'auth'       => 'required',],
     '/addLineasOrdenes/{orden}'=> [  'endpoint' => 'ordenesTrabajoApi', 'action' => 'addLineasOrdenes', 'auth' => 'required',],
-    '/finalizarOrdenFac/{orden}/{tipoPago}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrdenFac','auth' => 'required', ], 
-     '/finalizarOrdenFacTemp/{orden}/{tipoPago}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrdenFacTemp','auth' => 'required', ], 
+    '/finalizarOrdenFac/{orden}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrdenFac','auth' => 'required', ], 
+     '/finalizarOrdenFacTemp/{orden}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrdenFacTemp','auth' => 'required', ], 
     '/addDetalleExtraOrdenes/{orden}'=> [  'endpoint' => 'ordenesTrabajoApi', 'action' => 'addDetalleExtraOrdenes', 'auth' => 'required',],
     '/addObservacionOrdenes/{orden}'=> [  'endpoint' => 'ordenesTrabajoApi', 'action' => 'addObservacionOrdenes', 'auth' => 'required',],
     '/addfoto/{orden}'=> [  'endpoint' => 'ordenesTrabajoApi', 'action' => 'addfoto', 'auth' => 'required',],
+    '/finalizarOrdenPagos/{orden}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrden','auth'     => 'required', ],  
+     '/finalizarOrdenTempPagos/{orden}/{caja}' =>[ 'endpoint' => 'ordenesTrabajoApi', 'action'   => 'finalizarOrdenTemp','auth'     => 'required', ],  
     ],
 
 'GET' => [
