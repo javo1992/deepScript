@@ -12,6 +12,7 @@ $password = $body['password'] ?? '';
 
  $resp = $login->validar_credenciales($company,$username,$password);
  echo json_encode($resp);
+ 
 
 
 /**
