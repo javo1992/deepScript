@@ -82,10 +82,39 @@ class ArticuloApi extends ApiEndpoint
         $datos = array( 
                         array('campo'=>"id_kit",'dato'=>$params['id']),
                     );
-
         return $this->articulos->delete($datos,'kit',$params['id_empresa']);     
+    }
+
+    public  function deleteProducto(array $params)
+    {
+
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $datos = array( 
+                        array('campo'=>"id_productos",'dato'=>$params['id']),
+                    );
+
+        $resp = $this->articulos->delete($datos,'productos',$params['id_empresa']);   
+
+        // print_r($resp);die();
+        if($resp==-1)
+        {
+            $data = array(
+                    array('campo'=>'eliminado','dato'=>1),
+            );
+            $where = array( array('campo'=>'id_productos','dato'=>$params['id']),);
+
+            $resp = $this->articulos->update($data,'productos',$where,$params['id_empresa']);
+
+            // print_r($resp);die();
+
+        }  
+
+        return $resp;
 
     }
+
     public function addArticulo(array $params): array
     {
         $tokenData = $this->requireUser();

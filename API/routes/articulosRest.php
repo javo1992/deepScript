@@ -20,6 +20,7 @@ return [
 
     'DELETE' => [
         '/deleteLineaKit/{id}' => [    'endpoint' => 'ArticuloApi',    'action'   => 'deleteLineaKit',    'auth'     => 'required',],
+         '/deleteProducto/{id}' => [    'endpoint' => 'ArticuloApi',    'action'   => 'deleteProducto',    'auth'     => 'required',],
     ],
 ];
 
