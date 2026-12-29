@@ -31,6 +31,7 @@ class lista_articulosM
 	{
 		if(!$idempresa){ $idempresa = $_SESSION['INICIO']['ID_EMPRESA']; }
 		 $rest = $this->db->update('productos',$datos,$where,$idempresa);	   
+		 // print_r($rest);die();
 		return $rest;
 	}
 	function update_($datos,$tabla,$where)
@@ -244,7 +245,8 @@ class lista_articulosM
 					LEFT JOIN trans_kardex TK 
 					       ON P.id_productos = TK.id_producto 
 					      AND P.id_empresa   = TK.empresa
-					WHERE P.id_empresa = ".$idempresa."";
+					WHERE P.eliminado = 0  
+					AND P.id_empresa = ".$idempresa."";
 					if($servicio!='all')
 					{
 						$sql.=" AND servicio = '".$servicio."'";
@@ -273,7 +275,7 @@ class lista_articulosM
 					    P.nombre,
 					    P.precio_uni,
 					    P.categoria ";
-		// $sql.="		LIMIT 50; ";
+		$sql.="		LIMIT 50; ";
 
 		// print_r($sql);die();
 
@@ -284,7 +286,8 @@ class lista_articulosM
     {
     	$sql = "SELECT	referencia,nombre,precio_uni,iva,stock,servicio,inventario,producto_terminado,peso,categoria,codigo_aux,codigo_bar,id_empresa,foto,marca,modelo,uni_medida,color,genero,estado,sucursal,RFID,fecha_creacion,descripcion2,max,min,serie_pro,promocion,materia_prima,paquetes,xpaquetes,sueltos
 					FROM productos P
-					WHERE P.id_empresa = ".$idempresa;
+					WHERE P.eliminado = 0 
+					AND P.id_empresa = ".$idempresa;
 					if($servicio)
 					{
 						$sql.=" AND servicio = '".$servicio."'";
@@ -305,6 +308,9 @@ class lista_articulosM
 					{
 						$sql.=" AND referencia = '".$referencia."'";
 					}
+
+
+		// $sql.="		LIMIT 5; ";
 
     	return $this->db->datos($sql,$idempresa);
     }

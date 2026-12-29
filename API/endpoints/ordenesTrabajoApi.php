@@ -490,7 +490,7 @@ class ordenesTrabajoApi extends ApiEndpoint
         }
     }
 
-     public function finalizarOrdenTemp(array $params)
+    public function finalizarOrdenTemp(array $params)
     {
         if(!isset($params['orden'])) { return 'enviar numero de orden';}
         if(!isset($params['tipoPago'])) { return 'enviar tipoPago de la orden';}
@@ -500,7 +500,7 @@ class ordenesTrabajoApi extends ApiEndpoint
         // print_r($params);die();
 
         try {
-               $numsec = $this->secuenciales->numero_secuencial($params['id_empresa'],'OR_SERIE_'.str_replace('-','',$params['serie']),'OR',$params['serie'],1);
+               $numsec = $this->secuenciales->numero_secuencial($params['id_empresa'],'ORT_SERIE_'.str_replace('-','',$params['serie']),'ORT',$params['serie'],1);
 
                $lineas = $this->ordenT->lineas_orden_trabajo($params['id_empresa'],$params['orden'],false,'ORT');
                // print_r($lineas);die();
@@ -524,31 +524,16 @@ class ordenesTrabajoApi extends ApiEndpoint
                 }
 
                 $tipo_pago = '';
-                foreach ($params['tipoPago'] as $keyP => $valueP) {
-                    if($valueP['valor']!=0)
-                    {
-                        $tipo_pago.=$valueP['codigo'].'-';
-                        $data = array(
-                                array('campo'=>'id_empresa','dato'=>$params['id_empresa']),
-                                array('campo'=>'valor_pago','dato'=>$valueP['valor']),
-                                array('campo'=>'fecha','dato'=>date('Y-m-d')),
-                                array('campo'=>'estado','dato'=>1),
-                                array('campo'=>'detalle','dato'=>'Pago orden rapida :'.$numsec[0]['numero']),
-                                array('campo'=>'id_caja','dato'=>$params['caja']),
-                                array('campo'=>'id_usuario','dato'=>$params['id_usuario']),
-                                array('campo'=>'id_factura','dato'=>null),
-                                array('campo'=>'id_orden','dato'=>$params['orden']),
-                                array('campo'=>'forma_pago','dato'=>$valueP['codigo']),
-                        );
-
-                        $resp = $this->ordenT->add('pagos_caja',$data,$params['id_empresa']);
-
+                    foreach ($params['tipoPago'] as $keyP => $valueP) {
+                        if($valueP['valor']!=0)
+                        {
+                            $tipo_pago.=$valueP['codigo'].'-';
+                        }
                     }
-                }
 
                 $tipo_pago = substr($tipo_pago,0,-1);
 
-
+                
                 // edita orden de trabajo y finaliza
                 $datos =  array(
                                 array('campo'=>'estado_pago','dato'=>1),
@@ -567,6 +552,37 @@ class ordenesTrabajoApi extends ApiEndpoint
                                 array('campo'=>'TC','dato'=>'ORT')
                             );
                 $resp = $this->ordenT->add('ordenes_trabajo',$datos,$params['id_empresa']);
+
+
+                $ordenIngresada = $this->ordenT->detalle_orden($params['id_empresa'],$numsec[0]['numero'],'ORT');
+                if(count($ordenIngresada)>0)
+                {
+                    foreach ($params['tipoPago'] as $keyP => $valueP) {
+                        if($valueP['valor']!=0)
+                        {
+                            $tipo_pago.=$valueP['codigo'].'-';
+                            $data = array(
+                                    array('campo'=>'id_empresa','dato'=>$params['id_empresa']),
+                                    array('campo'=>'valor_pago','dato'=>$valueP['valor']),
+                                    array('campo'=>'fecha','dato'=>date('Y-m-d')),
+                                    array('campo'=>'estado','dato'=>1),
+                                    array('campo'=>'detalle','dato'=>'Pago orden rapida :'.$numsec[0]['numero']),
+                                    array('campo'=>'id_caja','dato'=>$params['caja']),
+                                    array('campo'=>'id_usuario','dato'=>$params['id_usuario']),
+                                    array('campo'=>'id_factura','dato'=>null),
+                                    array('campo'=>'id_orden','dato'=>$ordenIngresada[0]['id_orden']),
+                                    array('campo'=>'forma_pago','dato'=>$valueP['codigo']),
+                            );
+
+                            $resp = $this->ordenT->add('pagos_caja',$data,$params['id_empresa']);
+
+                        }
+                    }
+                }
+
+
+
+
 
                 $ordenDet = $this->ordenT->detalle_ordenes_trabajo_finalizadas($params['id_empresa'],false,false,$numsec[0]['numero']);
 
@@ -978,7 +994,7 @@ class ordenesTrabajoApi extends ApiEndpoint
 
                // print_r($cliente);die();
 
-                $numsec = $this->secuenciales->numero_secuencial($params['id_empresa'],'OR_SERIE_'.str_replace('-','',$params['serie']),'OR',$params['serie'],1);
+                $numsec = $this->secuenciales->numero_secuencial($params['id_empresa'],'ORT_SERIE_'.str_replace('-','',$params['serie']),'ORT',$params['serie'],1);
                 
 
                 // $ordenDet = $this->ordenT->detalle_ordenes_trabajo($params['id_empresa'],$params['orden']);
@@ -1032,6 +1048,8 @@ class ordenesTrabajoApi extends ApiEndpoint
                                 array('campo'=>'TC','dato'=>'ORT')
                             );
                 $resp = $this->ordenT->add('ordenes_trabajo',$datosOrd,$params['id_empresa']);
+                $ordenIngresada = $this->ordenT->detalle_orden($params['id_empresa'],$numsec[0]['numero'],'ORT');
+                
 
                 $ordenDet = $this->ordenT->detalle_ordenes_trabajo_finalizadas($params['id_empresa'],false,false,$numsec[0]['numero']);
 
@@ -1096,7 +1114,7 @@ class ordenesTrabajoApi extends ApiEndpoint
                                 array('campo'=>'id_caja','dato'=>$params['caja']),
                                 array('campo'=>'id_usuario','dato'=>$params['id_usuario']),
                                 array('campo'=>'id_factura','dato'=>$fact[0]['id']),
-                                array('campo'=>'id_orden','dato'=>$params['orden']),
+                                array('campo'=>'id_orden','dato'=>$ordenIngresada[0]['id_orden']),
                                 array('campo'=>'forma_pago','dato'=>$valueP['codigo']),
                         );
 

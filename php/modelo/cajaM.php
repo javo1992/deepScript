@@ -219,6 +219,49 @@ class cajaM
 	}
 
 
+	function ListaPagosxid($idempresa,$idFact=false,$idOrden=false,$estado='all',$tc=false)
+	{
+		$sql = "SELECT *,
+				       CASE 
+				           WHEN forma_pago = '01' THEN 'EFECTIVO'
+				           WHEN forma_pago = '20' THEN 'TRANSFERENCIA'
+				           ELSE forma_pago
+				       END AS nombre_forma_pago
+				FROM pagos_caja PC
+				INNER JOIN ordenes_trabajo OT ON PC.id_orden = OT.id_orden
+				WHERE PC.id_empresa = '".$idempresa."' ";
+				if($estado !='all')
+				{
+					if($estado)
+					{
+						$sql.=" AND estado = '".$estado."'";
+					}else{
+						$sql.=" AND estado = '".$estado."'";
+					}
+				}
+
+				if($idFact)
+				{
+					$sql.=" AND PC.id_factura = '".$idFact."'";
+				}
+				
+				if($idOrden)
+				{
+					$sql.=" AND PC.id_orden = '".$idOrden."'";
+				}
+
+				if($tc)
+				{
+					$sql.=" AND TC = '".$tc."'";
+				}
+
+				
+				// print_r($sql);die();
+
+		return $this->db->datos($sql,$idempresa);
+	}
+
+
 	function lista_egresos($idempresa,$caja=false,$estado=1)
 	{
 		$sql = "SELECT id_pagos,valor_pago,id_factura,forma_pago,fecha,mesa,detalle,inicial,estado,id_orden,id_caja,id_usuario,id_empresa

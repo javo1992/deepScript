@@ -208,11 +208,15 @@ class ordenTrabajoM
 	}	
 	
 
-	function detalle_orden($idempresa,$orden)
+	function detalle_orden($idempresa,$orden,$tc=false)
 	{
 		$sql = "SELECT * 
 				FROM ordenes_trabajo 
 				where id_empresa = '".$idempresa."' AND num_orden = '".$orden."'";
+				if($tc)
+				{
+					$sql.=" AND TC = '".$tc."'";
+				}
 
 		return $this->db->datos($sql,$idempresa);
 	}

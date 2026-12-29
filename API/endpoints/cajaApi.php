@@ -342,6 +342,25 @@ class cajaApi extends ApiEndpoint
 
     }
 
+    public function ListaPagos(array $params)
+    {
+        if(($params['idfac']==0 || $params['idfac']=='' ) && $params['idOrden']==0 || $params['idOrden']=='')
+        {
+            return 'se necesita en id factur o idorden';
+        }
+
+        // print_r($params);die();
+
+        $tokenData = $this->requireUser();
+        $params = array_merge($params, $tokenData);
+
+        $data = $this->caja->ListaPagosxid($params['id_empresa'],$params['idfac'],$params['idOrden'],'all',$params['tc']);
+        return $data;
+
+        // print_r($params);die();
+
+    }
+
     public function deleteEgreso(array $params)
     {
 

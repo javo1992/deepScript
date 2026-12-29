@@ -103,7 +103,8 @@ class alimentar_stockM
 					LEFT JOIN trans_kardex TK 
 					       ON P.id_productos = TK.id_producto 
 					      AND P.id_empresa   = TK.empresa
-					WHERE P.id_empresa = ".$idempresa." ";
+					WHERE P.eliminado = 0 
+					AND P.id_empresa = ".$idempresa." ";
 					if($servicio!='all')
 					{
 						$sql.=" AND servicio = '".$servicio."'";
@@ -131,7 +132,8 @@ class alimentar_stockM
 					    P.referencia,
 					    P.nombre,
 					    P.precio_uni,
-					    P.categoria;";
+					    P.categoria";
+		$sql.="		LIMIT 50; ";
 
 		// print_r($sql);die();
 

@@ -12,6 +12,7 @@ return [
         '/ListaCaja/{fechaActual}/{estado}' => ['endpoint' => 'cajaApi','action'   => 'ListaCaja','auth'     => 'required', ],
         '/listaEgresos/{idcaja}' => ['endpoint' => 'cajaApi','action'   => 'listaEgresos','auth'     => 'required', ],
         '/reporteCaja' => ['endpoint' => 'cajaApi','action'   => 'reporteCaja','auth'     => 'required', ],
+        '/ListaPagos/{idfac}/{idOrden}/{tc}' => ['endpoint' => 'cajaApi','action'   => 'ListaPagos','auth'     => 'required', ],
     ],
 
     'PUT' => [
